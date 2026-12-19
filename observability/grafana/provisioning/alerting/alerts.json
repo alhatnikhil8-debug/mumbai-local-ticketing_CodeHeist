@@ -20,7 +20,7 @@
               },
               "datasourceUid": "prometheus",
               "model": {
-                "expr": "sum(paid_without_ticket)",
+                "expr": "sum(increase(ticketing_refund_required_total[5m]))",
                 "instant": true,
                 "range": false,
                 "refId": "A"
@@ -51,7 +51,7 @@
             "summary": "Paid Without Ticket",
             "description": "Investigate paid transactions without issued tickets.",
             "__dashboardUid__": "financial-impact",
-            "__panelId__": "1"
+            "__panelId__": "3"
           },
           "labels": {
             "severity": "critical",
@@ -72,7 +72,7 @@
               },
               "datasourceUid": "prometheus",
               "model": {
-                "expr": "sum(refund_required_pending)",
+                "expr": "sum(increase(ticketing_refund_required_total[5m]))",
                 "instant": true,
                 "range": false,
                 "refId": "A"
@@ -103,7 +103,7 @@
             "summary": "REFUND_REQUIRED Transactions",
             "description": "Investigate pending refunds and INR at risk.",
             "__dashboardUid__": "financial-impact",
-            "__panelId__": "1"
+            "__panelId__": "2"
           },
           "labels": {
             "severity": "critical",
@@ -124,7 +124,7 @@
               },
               "datasourceUid": "prometheus",
               "model": {
-                "expr": "(\n      100 * sum(rate(gateway_failures_total[5m]))\n      / sum(rate(gateway_requests_total[5m]))\n      > bool 5\n    ) and (\n      sum(increase(gateway_requests_total[5m])) >= 20\n    )",
+                "expr": "((((sum(increase(ticketing_http_requests_total{service=\"mock-gateway\",method=\"POST\",status=~\"5..\"}[5m])) or (0 * sum(increase(ticketing_http_requests_total{service=\"mock-gateway\",method=\"POST\"}[5m])))) / clamp_min(sum(increase(ticketing_http_requests_total{service=\"mock-gateway\",method=\"POST\"}[5m])),1)) / 0.01) > bool 5) * ((((sum(increase(ticketing_http_requests_total{service=\"mock-gateway\",method=\"POST\",status=~\"5..\"}[30m])) or (0 * sum(increase(ticketing_http_requests_total{service=\"mock-gateway\",method=\"POST\"}[30m])))) / clamp_min(sum(increase(ticketing_http_requests_total{service=\"mock-gateway\",method=\"POST\"}[30m])),1)) / 0.01) > bool 5) * (sum(increase(ticketing_http_requests_total{service=\"mock-gateway\",method=\"POST\"}[5m])) >= bool 20)",
                 "instant": true,
                 "range": false,
                 "refId": "A"
@@ -153,9 +153,9 @@
           "for": "2m",
           "annotations": {
             "summary": "High Gateway Failure Rate",
-            "description": "Gateway failure rate exceeds 5 percent.",
+            "description": "99% availability SLO; burn above 5x over 5m and 30m; minimum 20 requests.",
             "__dashboardUid__": "gateway-monitoring",
-            "__panelId__": "1"
+            "__panelId__": "5"
           },
           "labels": {
             "severity": "critical",
@@ -176,7 +176,7 @@
               },
               "datasourceUid": "prometheus",
               "model": {
-                "expr": "(\n      histogram_quantile(\n        0.95,\n        sum by (le) (\n          rate(gateway_duration_seconds_bucket[5m])\n        )\n      ) > bool 2\n    ) and (\n      sum(increase(gateway_requests_total[5m])) >= 20\n    )",
+                "expr": "(((1 - (sum(increase(ticketing_http_request_duration_seconds_bucket{service=\"mock-gateway\",method=\"POST\",le=\"2.5\"}[5m])) / clamp_min(sum(increase(ticketing_http_request_duration_seconds_count{service=\"mock-gateway\",method=\"POST\"}[5m])),1))) / 0.05) > bool 5) * (((1 - (sum(increase(ticketing_http_request_duration_seconds_bucket{service=\"mock-gateway\",method=\"POST\",le=\"2.5\"}[30m])) / clamp_min(sum(increase(ticketing_http_request_duration_seconds_count{service=\"mock-gateway\",method=\"POST\"}[30m])),1))) / 0.05) > bool 5) * (sum(increase(ticketing_http_requests_total{service=\"mock-gateway\",method=\"POST\"}[5m])) >= bool 20)",
                 "instant": true,
                 "range": false,
                 "refId": "A"
@@ -205,9 +205,9 @@
           "for": "2m",
           "annotations": {
             "summary": "High Gateway Latency",
-            "description": "Gateway P95 latency exceeds two seconds.",
+            "description": "95% within 2.5s SLO; burn above 5x over 5m and 30m; minimum 20 requests.",
             "__dashboardUid__": "gateway-monitoring",
-            "__panelId__": "1"
+            "__panelId__": "6"
           },
           "labels": {
             "severity": "warning",
@@ -228,7 +228,7 @@
               },
               "datasourceUid": "prometheus",
               "model": {
-                "expr": "sum(increase(hold_expired_total[5m])) > bool 10",
+                "expr": "sum(increase(ticketing_expired_holds_total{service=\"seat-service\"}[5m])) > bool 10",
                 "instant": true,
                 "range": false,
                 "refId": "A"
@@ -259,7 +259,7 @@
             "summary": "High Hold Expiry Spike",
             "description": "More than ten holds expired in five minutes.",
             "__dashboardUid__": "financial-impact",
-            "__panelId__": "1"
+            "__panelId__": "4"
           },
           "labels": {
             "severity": "warning",
