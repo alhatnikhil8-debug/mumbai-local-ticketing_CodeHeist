@@ -14,7 +14,9 @@ from .logging_setup import correlation_id_var, setup_logging
 SERVICE_NAME = "seat-service"
 log = setup_logging(SERVICE_NAME)
 
+from .metrics import install_metrics
 app = FastAPI(title="Seat Service", version="1.0.0")
+install_metrics(app, "seat-service")
 app.add_exception_handler(AppError, app_error_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.add_exception_handler(Exception, unhandled_error_handler)

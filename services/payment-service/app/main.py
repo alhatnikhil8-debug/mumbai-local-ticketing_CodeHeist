@@ -29,7 +29,9 @@ async def lifespan(app: FastAPI):
     yield
 
 
+from .metrics import install_metrics
 app = FastAPI(title="Payment Service", version="1.0.0", lifespan=lifespan)
+install_metrics(app, "payment-service")
 app.include_router(payments_router)
 app.add_exception_handler(AppError, app_error_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)

@@ -9,7 +9,9 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from .metrics import install_metrics
 app = FastAPI(title="Mock Payment Gateway", version="1.1.0")
+install_metrics(app, "mock-gateway")
 
 state = {"mode": "ok"}
 
