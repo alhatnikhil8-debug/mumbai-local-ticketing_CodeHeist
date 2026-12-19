@@ -1,0 +1,273 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "orgId": 1,
+      "name": "Mumbai Local SRE Alerts",
+      "folder": "Mumbai Local Tracker",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "paid-without-ticket",
+          "title": "Paid Without Ticket",
+          "condition": "B",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "sum(paid_without_ticket)",
+                "instant": true,
+                "range": false,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "math",
+                "expression": "$A > 0",
+                "refId": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                }
+              }
+            }
+          ],
+          "noDataState": "NoData",
+          "execErrState": "Error",
+          "for": "1m",
+          "annotations": {
+            "summary": "Paid Without Ticket",
+            "description": "Investigate paid transactions without issued tickets.",
+            "__dashboardUid__": "financial-impact",
+            "__panelId__": "1"
+          },
+          "labels": {
+            "severity": "critical",
+            "team": "CODEHEIST"
+          },
+          "isPaused": true
+        },
+        {
+          "uid": "refund-required",
+          "title": "REFUND_REQUIRED Transactions",
+          "condition": "B",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "sum(refund_required_pending)",
+                "instant": true,
+                "range": false,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "math",
+                "expression": "$A > 0",
+                "refId": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                }
+              }
+            }
+          ],
+          "noDataState": "NoData",
+          "execErrState": "Error",
+          "for": "1m",
+          "annotations": {
+            "summary": "REFUND_REQUIRED Transactions",
+            "description": "Investigate pending refunds and INR at risk.",
+            "__dashboardUid__": "financial-impact",
+            "__panelId__": "1"
+          },
+          "labels": {
+            "severity": "critical",
+            "team": "CODEHEIST"
+          },
+          "isPaused": true
+        },
+        {
+          "uid": "gateway-failure",
+          "title": "High Gateway Failure Rate",
+          "condition": "B",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "(\n      100 * sum(rate(gateway_failures_total[5m]))\n      / sum(rate(gateway_requests_total[5m]))\n      > bool 5\n    ) and (\n      sum(increase(gateway_requests_total[5m])) >= 20\n    )",
+                "instant": true,
+                "range": false,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "math",
+                "expression": "$A > 0",
+                "refId": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                }
+              }
+            }
+          ],
+          "noDataState": "NoData",
+          "execErrState": "Error",
+          "for": "2m",
+          "annotations": {
+            "summary": "High Gateway Failure Rate",
+            "description": "Gateway failure rate exceeds 5 percent.",
+            "__dashboardUid__": "gateway-monitoring",
+            "__panelId__": "1"
+          },
+          "labels": {
+            "severity": "critical",
+            "team": "CODEHEIST"
+          },
+          "isPaused": true
+        },
+        {
+          "uid": "gateway-latency",
+          "title": "High Gateway Latency",
+          "condition": "B",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "(\n      histogram_quantile(\n        0.95,\n        sum by (le) (\n          rate(gateway_duration_seconds_bucket[5m])\n        )\n      ) > bool 2\n    ) and (\n      sum(increase(gateway_requests_total[5m])) >= 20\n    )",
+                "instant": true,
+                "range": false,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "math",
+                "expression": "$A > 0",
+                "refId": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                }
+              }
+            }
+          ],
+          "noDataState": "NoData",
+          "execErrState": "Error",
+          "for": "2m",
+          "annotations": {
+            "summary": "High Gateway Latency",
+            "description": "Gateway P95 latency exceeds two seconds.",
+            "__dashboardUid__": "gateway-monitoring",
+            "__panelId__": "1"
+          },
+          "labels": {
+            "severity": "warning",
+            "team": "CODEHEIST"
+          },
+          "isPaused": true
+        },
+        {
+          "uid": "hold-expiry",
+          "title": "High Hold Expiry Spike",
+          "condition": "B",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 300,
+                "to": 0
+              },
+              "datasourceUid": "prometheus",
+              "model": {
+                "expr": "sum(increase(hold_expired_total[5m])) > bool 10",
+                "instant": true,
+                "range": false,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 0,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "math",
+                "expression": "$A > 0",
+                "refId": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                }
+              }
+            }
+          ],
+          "noDataState": "NoData",
+          "execErrState": "Error",
+          "for": "1m",
+          "annotations": {
+            "summary": "High Hold Expiry Spike",
+            "description": "More than ten holds expired in five minutes.",
+            "__dashboardUid__": "financial-impact",
+            "__panelId__": "1"
+          },
+          "labels": {
+            "severity": "warning",
+            "team": "CODEHEIST"
+          },
+          "isPaused": true
+        }
+      ]
+    }
+  ]
+}

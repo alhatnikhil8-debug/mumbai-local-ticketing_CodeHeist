@@ -1,0 +1,12 @@
+apiVersion: 1
+
+providers:
+  - name: CODEHEIST
+    orgId: 1
+    folder: Mumbai Local Tracker
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
