@@ -79,3 +79,22 @@ def install_metrics(app, service_name):
         )
 
     app.add_route("/metrics", metrics_endpoint, methods=["GET"])
+
+
+BOOKINGS = Counter(
+    "ticketing_bookings",
+    "Booking status transitions",
+    ["service", "status"],
+)
+
+REFUND_REQUIRED = Counter(
+    "ticketing_refund_required",
+    "Refund required incidents",
+    ["service"],
+)
+
+INR_AT_RISK = Counter(
+    "ticketing_inr_at_risk",
+    "Cumulative INR entering refund-required state",
+    ["service"],
+)
