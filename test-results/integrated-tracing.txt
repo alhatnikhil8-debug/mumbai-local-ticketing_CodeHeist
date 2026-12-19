@@ -1,0 +1,7 @@
+Integrated OpenTelemetry verification
+Live Tempo search through Grafana MCP: PASS
+Trace ID: 61f5e1526237b45ebd65ee299480a223
+Root service: booking-service
+Duration: 24 ms
+Spans: 7
+Error spans: 2
