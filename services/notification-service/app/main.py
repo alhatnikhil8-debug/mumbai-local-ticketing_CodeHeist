@@ -30,7 +30,9 @@ async def lifespan(app: FastAPI):
     yield
 
 
+from .metrics import install_metrics
 app = FastAPI(title="Notification Service", version="1.0.0", lifespan=lifespan)
+install_metrics(app, "notification-service")
 app.add_exception_handler(AppError, app_error_handler)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 app.add_exception_handler(Exception, unhandled_error_handler)

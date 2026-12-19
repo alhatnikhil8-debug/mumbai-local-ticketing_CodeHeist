@@ -16,21 +16,20 @@ from typing import Optional
 
 from . import config, db
 from .errors import AppError
+from .metrics import SEAT_CONFLICTS, EXPIRED_HOLDS
 
 
 def _now() -> datetime:
-    """Naive UTC, whole seconds (MySQL DATETIME has no fraction, so what we return is what we store)."""
     return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 
 
 def _iso(t) -> Optional[str]:
-    if isinstance(t, str):  # SQLite (tests) returns DATETIME as text
+    if isinstance(t, str):
         t = datetime.fromisoformat(t)
     return t.isoformat() + "Z" if t else None
 
 
 def _require_seats(event_id: int, seat_nos: list[str]) -> dict[str, dict]:
-    """404 if the event or any seat does not exist; else the seats' current state."""
     if not db.event_exists(event_id):
         raise AppError(404, "EVENT_NOT_FOUND", f"Event {event_id} does not exist")
     found = db.get_seats(event_id, seat_nos)
@@ -62,9 +61,12 @@ def hold_seats(booking_id: str, event_id: int, seat_nos: list[str]) -> dict:
         found = _require_seats(event_id, seat_nos)
         held = [s for s in seat_nos if found[s]["status"] == db.HELD]
         sold = [s for s in seat_nos if found[s]["status"] == db.SOLD]
-        parts = ([f"{_seats_phrase(held)} already held"] if held else []) + \
-                ([f"{_seats_phrase(sold)} already sold"] if sold else [])
+        parts = (
+            ([f"{_seats_phrase(held)} already held"] if held else [])
+            + ([f"{_seats_phrase(sold)} already sold"] if sold else [])
+        )
         detail = "; ".join(parts) or "A seat was taken by another booking"
+        SEAT_CONFLICTS.labels("seat-service", "seat_unavailable").inc()
         raise AppError(409, "SEAT_UNAVAILABLE", detail)
     return _result(booking_id, event_id, seat_nos, db.HELD, holdExpiresAt=_iso(expires_at))
 
@@ -74,10 +76,14 @@ def hold_seats(booking_id: str, event_id: int, seat_nos: list[str]) -> dict:
 def confirm_seats(booking_id: str, event_id: int, seat_nos: list[str]) -> dict:
     if not db.confirm_seats(event_id, seat_nos, booking_id, _now()):
         found = _require_seats(event_id, seat_nos)
-        lost = [s for s in seat_nos
-                if not (found[s]["bookingId"] == booking_id and found[s]["status"] in (db.HELD, db.SOLD))]
-        detail = (f"{_seats_phrase(lost)} no longer held by this booking" if lost
-                  else "The hold has expired")
+        lost = [
+            s for s in seat_nos
+            if not (found[s]["bookingId"] == booking_id and found[s]["status"] in (db.HELD, db.SOLD))
+        ]
+        detail = (
+            f"{_seats_phrase(lost)} no longer held by this booking"
+            if lost else "The hold has expired"
+        )
         raise AppError(409, "HOLD_EXPIRED", detail)
     return _result(booking_id, event_id, seat_nos, db.SOLD)
 
@@ -85,7 +91,7 @@ def confirm_seats(booking_id: str, event_id: int, seat_nos: list[str]) -> dict:
 # BR2: a paid (SOLD) seat is never released; releasing twice is a no-op
 @_business_tracer.start_as_current_span("seat.release", record_exception=False, set_status_on_exception=True)
 def release_seats(booking_id: str, event_id: int, seat_nos: list[str]) -> dict:
-    _require_seats(event_id, seat_nos)  # seats are never deleted, so this check cannot go stale
+    _require_seats(event_id, seat_nos)
     released = db.release_seats(event_id, seat_nos, booking_id)
     return _result(booking_id, event_id, seat_nos, db.AVAILABLE, releasedCount=released)
 
@@ -93,4 +99,7 @@ def release_seats(booking_id: str, event_id: int, seat_nos: list[str]) -> dict:
 # BR2: a hold expires after HOLD_SECONDS; a paid (SOLD) seat is never released
 @_business_tracer.start_as_current_span("seat.expire", record_exception=False, set_status_on_exception=True)
 def expire_holds() -> dict:
-    return {"expiredCount": db.expire_holds(_now())}
+    count = db.expire_holds(_now())
+    if count > 0:
+        EXPIRED_HOLDS.labels("seat-service").inc(count)
+    return {"expiredCount": count}
