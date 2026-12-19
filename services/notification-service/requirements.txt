@@ -6,3 +6,11 @@ cryptography
 httpx==0.27.*
 python-json-logger==2.0.*
 python-dotenv==1.0.*
+
+# OpenTelemetry logging export
+
+# Shared OpenTelemetry logging versions
+opentelemetry-api==1.28.2
+opentelemetry-sdk==1.28.2
+opentelemetry-exporter-otlp-proto-http==1.28.2
+opentelemetry-instrumentation-logging==0.49b2

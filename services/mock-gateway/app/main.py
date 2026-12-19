@@ -5,11 +5,28 @@ import asyncio
 import os
 import random
 
-from fastapi import FastAPI
+import uuid
+from fastapi import FastAPI, Request
+from .logging_setup import correlation_id_var, setup_logging
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+SERVICE_NAME = "mock-gateway"
+log = setup_logging(SERVICE_NAME)
 app = FastAPI(title="Mock Payment Gateway", version="1.1.0")
+
+@app.middleware("http")
+async def correlation_middleware(request: Request, call_next):
+    cid = request.headers.get("X-Correlation-Id") or str(uuid.uuid4())
+    token = correlation_id_var.set(cid)
+    try:
+        log.info("request %s %s", request.method, request.url.path)
+        response = await call_next(request)
+        response.headers["X-Correlation-Id"] = cid
+        log.info("response %s", response.status_code)
+        return response
+    finally:
+        correlation_id_var.reset(token)
 
 state = {"mode": "ok"}
 
