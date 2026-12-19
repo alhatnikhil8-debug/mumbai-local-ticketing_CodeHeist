@@ -1,60 +1,75 @@
-import time
-from fastapi import Request
-from fastapi.responses import Response
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
+from starlette.responses import Response
+from starlette.middleware.base import BaseHTTPMiddleware
+import time
 
-REQUESTS = Counter(
-    "ticketing_http_requests",
+HTTP_REQUESTS = Counter(
+    "ticketing_http_requests_total",
     "Total HTTP requests",
-    ["service", "method", "route", "status"]
+    ["service", "method", "route", "status"],
 )
 
-ERRORS = Counter(
-    "ticketing_http_errors",
+HTTP_ERRORS = Counter(
+    "ticketing_http_errors_total",
     "Total HTTP error responses",
-    ["service", "route", "status"]
+    ["service", "route", "status"],
 )
 
-LATENCY = Histogram(
+HTTP_DURATION = Histogram(
     "ticketing_http_request_duration_seconds",
     "HTTP request latency",
     ["service", "method", "route"],
-    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10)
 )
 
-def install_metrics(app, service_name):
-    @app.middleware("http")
-    async def collect_http_metrics(request: Request, call_next):
-        if request.url.path == "/metrics":
-            return await call_next(request)
+SEAT_CONFLICTS = Counter(
+    "ticketing_seat_conflicts",
+    "Seat reservation conflicts",
+    ["service", "reason"],
+)
 
+EXPIRED_HOLDS = Counter(
+    "ticketing_expired_holds",
+    "Expired seat holds",
+    ["service"],
+)
+
+
+class MetricsMiddleware(BaseHTTPMiddleware):
+    def __init__(self, app, service_name):
+        super().__init__(app)
+        self.service_name = service_name
+
+    async def dispatch(self, request, call_next):
         start = time.perf_counter()
-        status = "500"
-        try:
-            response = await call_next(request)
-            status = str(response.status_code)
-            return response
-        finally:
-            elapsed = time.perf_counter() - start
-            route_obj = request.scope.get("route")
-            route = getattr(route_obj, "path", "unmatched")
-            method = request.method
+        response = await call_next(request)
+        duration = time.perf_counter() - start
 
-            REQUESTS.labels(
-                service_name, method, route, status
-            ).inc()
+        route = request.url.path
+        if request.scope.get("route"):
+            route = request.scope["route"].path
 
-            LATENCY.labels(
-                service_name, method, route
-            ).observe(elapsed)
+        status = str(response.status_code)
 
-            if int(status) >= 400:
-                ERRORS.labels(service_name, route, status).inc()
+        HTTP_REQUESTS.labels(
+            self.service_name, request.method, route, status
+        ).inc()
 
-    async def metrics_endpoint(request: Request):
+        if response.status_code >= 400:
+            HTTP_ERRORS.labels(self.service_name, route, status).inc()
+
+        HTTP_DURATION.labels(
+            self.service_name, request.method, route
+        ).observe(duration)
+
+        return response
+
+
+def install_metrics(app, service_name):
+    app.add_middleware(MetricsMiddleware, service_name=service_name)
+
+    @app.get("/metrics", include_in_schema=False)
+    def metrics():
         return Response(
-            content=generate_latest(),
-            media_type=CONTENT_TYPE_LATEST
+            generate_latest(),
+            media_type=CONTENT_TYPE_LATEST,
         )
-
-    app.add_route("/metrics", metrics_endpoint, methods=["GET"])
