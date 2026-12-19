@@ -1,0 +1,13 @@
+Mode: CHAOS
+Duration: 60 seconds
+Target: 8 booking attempts/sec
+Booking health: HTTP 200
+completed_flow: 39
+create_201: 186
+create_409: 312
+duplicate_retry_burst: 39
+expired_hold_attempt: 21
+limbo_boundary_attempt: 40
+pay_200: 136
+pay_409: 81
+pay_422: 10
