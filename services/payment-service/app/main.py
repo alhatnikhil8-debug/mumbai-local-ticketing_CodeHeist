@@ -50,3 +50,8 @@ async def correlation_middleware(request: Request, call_next):
 @app.get("/health", tags=["health"])
 def health():
     return {"status": "UP", "service": SERVICE_NAME}
+
+
+# OpenTelemetry distributed tracing
+from .tracing import setup_tracing
+setup_tracing(app, "payment-service")

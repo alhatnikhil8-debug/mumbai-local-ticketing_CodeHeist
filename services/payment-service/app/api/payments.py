@@ -1,5 +1,9 @@
 
 """Payment API routes."""
+
+from opentelemetry import trace as _otel_trace
+_business_tracer = _otel_trace.get_tracer(__name__)
+
 from decimal import Decimal
 
 from fastapi import APIRouter, Header
@@ -16,6 +20,7 @@ class PaymentRequest(BaseModel):
 
 
 @router.post("", status_code=201)
+@_business_tracer.start_as_current_span("payment.create", record_exception=False, set_status_on_exception=True)
 def create_payment(
     body: PaymentRequest,
     idempotency_key: str = Header(alias="Idempotency-Key", min_length=1),

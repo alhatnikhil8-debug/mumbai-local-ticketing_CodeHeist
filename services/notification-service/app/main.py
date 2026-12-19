@@ -93,3 +93,8 @@ def health():
 
 
 app.include_router(notifications_router)
+
+
+# OpenTelemetry distributed tracing
+from .tracing import setup_tracing
+setup_tracing(app, "notification-service")

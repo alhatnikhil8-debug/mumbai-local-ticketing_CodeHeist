@@ -9,6 +9,10 @@
 Business rules live in rules.py, SQL in db.py, HTTP calls in clients.py.
 This file only decides the ORDER of the steps and what to undo when one fails.
 """
+
+from opentelemetry import trace as _otel_trace
+_business_tracer = _otel_trace.get_tracer(__name__)
+
 import json
 import logging
 import uuid
@@ -54,6 +58,7 @@ def _load(booking_id: str) -> dict:
 
 
 # ---------------------------------------------------------------- create
+@_business_tracer.start_as_current_span("booking.create", record_exception=False, set_status_on_exception=True)
 def create_booking(event_id: int, seats: list[str], customer_email: str) -> dict:
     seats = rules.check_requested_seats(seats, config.MAX_SEATS_PER_BOOKING)
     amount = rules.booking_amount(len(seats), config.SEAT_PRICE)
@@ -92,6 +97,7 @@ def get_booking(booking_id: str) -> dict:
 
 
 # ------------------------------------------------------------------- pay
+@_business_tracer.start_as_current_span("booking.idempotency", record_exception=False, set_status_on_exception=True)
 def pay_with_idempotency(booking_id: str, idem_key: str, path: str) -> tuple[int, dict, bool]:
     """BR4 (Booking side). Returns (status_code, body, replayed)."""
     req_hash = rules.request_fingerprint("POST", path, None)
@@ -119,6 +125,7 @@ def pay_with_idempotency(booking_id: str, idem_key: str, path: str) -> tuple[int
     return 200, body, False
 
 
+@_business_tracer.start_as_current_span("booking.pay", record_exception=False, set_status_on_exception=True)
 def pay(booking_id: str, idem_key: str) -> dict:
     b = _load(booking_id)
     now = clock.now()
@@ -180,6 +187,7 @@ def pay(booking_id: str, idem_key: str) -> dict:
 
 
 # ---------------------------------------------------------------- cancel
+@_business_tracer.start_as_current_span("booking.cancel", record_exception=False, set_status_on_exception=True)
 def cancel(booking_id: str) -> dict:
     b = _load(booking_id)
     rules.ensure_transition(b["status"], rules.CANCELLED)
@@ -201,6 +209,7 @@ def cancel(booking_id: str) -> dict:
 
 
 # ---------------------------------------------------------------- expire
+@_business_tracer.start_as_current_span("booking.expire_due", record_exception=False, set_status_on_exception=True)
 def expire_due() -> dict:
     """Mark every HELD booking whose hold time has passed as EXPIRED. Safe to run twice."""
     now = clock.now()

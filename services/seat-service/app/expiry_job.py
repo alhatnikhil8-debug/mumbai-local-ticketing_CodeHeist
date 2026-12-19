@@ -5,6 +5,9 @@ touches a SOLD seat and running it twice, or in several worker processes at once
 """
 import asyncio
 import logging
+from opentelemetry import trace
+
+tracer = trace.get_tracer(__name__)
 
 from . import config, rules
 
@@ -15,7 +18,9 @@ async def run_forever() -> None:
     while True:
         try:
             # the DB call blocks, so run it in a worker thread and keep the event loop free
-            expired = (await asyncio.to_thread(rules.expire_holds))["expiredCount"]
+            with tracer.start_as_current_span("seat.expiry_job") as span:
+                expired = (await asyncio.to_thread(rules.expire_holds))["expiredCount"]
+                span.set_attribute("seat.expired_count", expired)
             if expired:
                 log.info("expiry job released %s expired hold(s)", expired)
         except Exception:  # a DB outage must not kill the job; try again next round

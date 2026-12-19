@@ -41,3 +41,8 @@ def health():
 from .api.bookings import router as bookings_router  # noqa: E402
 
 app.include_router(bookings_router)
+
+
+# OpenTelemetry distributed tracing
+from .tracing import setup_tracing
+setup_tracing(app, "booking-service")

@@ -7,6 +7,10 @@ and write a test named test_BR1_... so the report can trace rule -> code -> test
 The rule checks themselves are the WHERE clauses in db.py; a refused UPDATE changes nothing.
 Only after that do we read the seats, to explain the refusal (404 vs 409, which seat).
 """
+
+from opentelemetry import trace as _otel_trace
+_business_tracer = _otel_trace.get_tracer(__name__)
+
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -51,6 +55,7 @@ def list_seats(event_id: int) -> list[dict]:
 
 
 # BR1: a seat belongs to one booking at a time (all requested seats are held, or none)
+@_business_tracer.start_as_current_span("seat.hold", record_exception=False, set_status_on_exception=True)
 def hold_seats(booking_id: str, event_id: int, seat_nos: list[str]) -> dict:
     expires_at = _now() + timedelta(seconds=config.HOLD_SECONDS)
     if not db.hold_seats(event_id, seat_nos, booking_id, expires_at):
@@ -65,6 +70,7 @@ def hold_seats(booking_id: str, event_id: int, seat_nos: list[str]) -> dict:
 
 
 # BR2: a seat is sold only while this booking's hold is still valid; a retry of a sale is a no-op
+@_business_tracer.start_as_current_span("seat.confirm", record_exception=False, set_status_on_exception=True)
 def confirm_seats(booking_id: str, event_id: int, seat_nos: list[str]) -> dict:
     if not db.confirm_seats(event_id, seat_nos, booking_id, _now()):
         found = _require_seats(event_id, seat_nos)
@@ -77,6 +83,7 @@ def confirm_seats(booking_id: str, event_id: int, seat_nos: list[str]) -> dict:
 
 
 # BR2: a paid (SOLD) seat is never released; releasing twice is a no-op
+@_business_tracer.start_as_current_span("seat.release", record_exception=False, set_status_on_exception=True)
 def release_seats(booking_id: str, event_id: int, seat_nos: list[str]) -> dict:
     _require_seats(event_id, seat_nos)  # seats are never deleted, so this check cannot go stale
     released = db.release_seats(event_id, seat_nos, booking_id)
@@ -84,5 +91,6 @@ def release_seats(booking_id: str, event_id: int, seat_nos: list[str]) -> dict:
 
 
 # BR2: a hold expires after HOLD_SECONDS; a paid (SOLD) seat is never released
+@_business_tracer.start_as_current_span("seat.expire", record_exception=False, set_status_on_exception=True)
 def expire_holds() -> dict:
     return {"expiredCount": db.expire_holds(_now())}
