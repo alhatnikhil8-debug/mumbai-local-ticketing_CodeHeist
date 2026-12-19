@@ -148,3 +148,6 @@ output.write_text(json.dumps(config, indent=2))
 print("Prometheus UID:", uid)
 print("Created:", output)
 print("All five draft alert rules generated.")
+
+from finalize_grafana import run as finalize
+finalize()

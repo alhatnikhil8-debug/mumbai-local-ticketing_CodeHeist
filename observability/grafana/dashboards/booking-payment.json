@@ -28,11 +28,11 @@
   "panels": [
     {
       "id": 1,
-      "title": "Booking Rate",
+      "title": "Booking Holds per Second",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
+        "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
@@ -42,7 +42,7 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(booking_total[5m]))",
+          "expr": "sum(rate(ticketing_bookings_total{status=\"HELD\"}[5m]))",
           "refId": "A"
         }
       ],
@@ -56,11 +56,11 @@
     },
     {
       "id": 2,
-      "title": "Booking Status",
+      "title": "Booking Status Transitions",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
+        "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
@@ -70,7 +70,7 @@
       },
       "targets": [
         {
-          "expr": "sum by (status) (increase(booking_total[30m]))",
+          "expr": "sum by(status)(increase(ticketing_bookings_total[30m]))",
           "refId": "A"
         }
       ],
@@ -84,11 +84,11 @@
     },
     {
       "id": 3,
-      "title": "Payment Rate",
+      "title": "Payment HTTP Request Rate",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
+        "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
@@ -98,7 +98,7 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(payment_total[5m]))",
+          "expr": "sum(rate(ticketing_http_requests_total{service=\"payment-service\",method=\"POST\"}[5m]))",
           "refId": "A"
         }
       ],
@@ -112,11 +112,11 @@
     },
     {
       "id": 4,
-      "title": "Payment Success Rate",
+      "title": "Payment HTTP 2xx % (Proxy)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
+        "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
@@ -126,7 +126,7 @@
       },
       "targets": [
         {
-          "expr": "100 * sum(rate(payment_total{status=\"SUCCESS\"}[5m])) / (sum(rate(payment_total[5m])) > 0)",
+          "expr": "100 * sum(rate(ticketing_http_requests_total{service=\"payment-service\",method=\"POST\",status=~\"2..\"}[5m])) / (sum(rate(ticketing_http_requests_total{service=\"payment-service\",method=\"POST\"}[5m])) > 0)",
           "refId": "A"
         }
       ],
@@ -140,11 +140,11 @@
     },
     {
       "id": 5,
-      "title": "Booking Completion Rate",
+      "title": "Terminal Booking Confirmation %",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
+        "uid": "prometheus"
       },
       "gridPos": {
         "x": 0,
@@ -154,7 +154,7 @@
       },
       "targets": [
         {
-          "expr": "100 * sum(rate(booking_total{status=\"CONFIRMED\"}[5m])) / (sum(rate(booking_total{status=\"HELD\"}[5m])) > 0)",
+          "expr": "100 * sum(increase(ticketing_bookings_total{status=\"CONFIRMED\"}[30m])) / (sum(increase(ticketing_bookings_total{status=~\"CONFIRMED|EXPIRED|CANCELLED\"}[30m])) > 0)",
           "refId": "A"
         }
       ],
@@ -168,11 +168,11 @@
     },
     {
       "id": 6,
-      "title": "Duplicate Conflicts",
+      "title": "Seat Reservation Conflicts",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
-        "uid": "${DS_PROMETHEUS}"
+        "uid": "prometheus"
       },
       "gridPos": {
         "x": 12,
@@ -182,7 +182,7 @@
       },
       "targets": [
         {
-          "expr": "sum(rate(booking_conflicts_total[5m]))",
+          "expr": "sum(rate(ticketing_seat_conflicts_total{service=\"seat-service\"}[5m]))",
           "refId": "A"
         }
       ],
@@ -193,6 +193,20 @@
         "overrides": []
       },
       "options": {}
+    }
+  ],
+  "links": [
+    {
+      "title": "Investigate Booking Traces",
+      "type": "link",
+      "url": "/explore?schemaVersion=1&orgId=1&panes=%7B%22main%22%3A+%7B%22datasource%22%3A+%22tempo%22%2C+%22queries%22%3A+%5B%7B%22refId%22%3A+%22A%22%2C+%22datasource%22%3A+%7B%22type%22%3A+%22tempo%22%2C+%22uid%22%3A+%22tempo%22%7D%2C+%22queryType%22%3A+%22traceql%22%2C+%22query%22%3A+%22%7B+resource.service.name+%3D+%5C%22booking-service%5C%22+%7D%22%7D%5D%2C+%22range%22%3A+%7B%22from%22%3A+%22now-30m%22%2C+%22to%22%3A+%22now%22%7D%7D%7D",
+      "targetBlank": true
+    },
+    {
+      "title": "Explore Application Logs",
+      "type": "link",
+      "url": "/explore?schemaVersion=1&orgId=1&panes=%7B%22main%22%3A+%7B%22datasource%22%3A+%22loki%22%2C+%22queries%22%3A+%5B%7B%22refId%22%3A+%22A%22%2C+%22datasource%22%3A+%7B%22type%22%3A+%22loki%22%2C+%22uid%22%3A+%22loki%22%7D%2C+%22expr%22%3A+%22%22%7D%5D%2C+%22range%22%3A+%7B%22from%22%3A+%22now-30m%22%2C+%22to%22%3A+%22now%22%7D%7D%7D",
+      "targetBlank": true
     }
   ]
 }

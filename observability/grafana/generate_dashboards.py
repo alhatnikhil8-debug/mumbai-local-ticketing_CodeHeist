@@ -102,3 +102,6 @@ dashboard("financial-impact", "04 - Financial Impact", [
 ])
 
 print("All four dashboard drafts generated successfully.")
+
+from finalize_grafana import run as finalize
+finalize()
