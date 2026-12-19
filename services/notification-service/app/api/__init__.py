@@ -4,6 +4,10 @@ Endpoints:
     POST /api/v1/notifications              -> record a notification
     GET  /api/v1/notifications/{bookingId}  -> list notifications for a booking
 """
+
+from opentelemetry import trace as _otel_trace
+_business_tracer = _otel_trace.get_tracer(__name__)
+
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
@@ -42,6 +46,7 @@ def _to_out(row: db.Notification) -> NotificationOut:
 
 
 @router.post("", status_code=201)
+@_business_tracer.start_as_current_span("notification.create", record_exception=False, set_status_on_exception=True)
 def create_notification(body: NotificationCreate):
     if not validate_type(body.type):
         raise AppError(400, "VALIDATION_ERROR", "type must be a non-empty string up to 64 chars")

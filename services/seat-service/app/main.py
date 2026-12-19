@@ -39,3 +39,8 @@ def health():
 from .api.seats import router as seats_router  # noqa: E402
 
 app.include_router(seats_router)
+
+
+# OpenTelemetry distributed tracing
+from .tracing import setup_tracing
+setup_tracing(app, "seat-service")

@@ -1,6 +1,10 @@
 
 """Fake payment gateway for the Mumbai Local Observability Hackathon."""
 
+from opentelemetry import trace as _otel_trace
+_business_tracer = _otel_trace.get_tracer(__name__)
+
+
 import asyncio
 import os
 import random
@@ -55,6 +59,7 @@ def health():
 
 
 @app.post("/charge")
+@_business_tracer.start_as_current_span("gateway.charge", record_exception=False, set_status_on_exception=True)
 async def charge(body: Charge):
     mode = state["mode"]
 
@@ -125,3 +130,7 @@ def set_mode(body: Mode):
 
     state["mode"] = body.mode
     return {"mode": state["mode"]}
+
+# OpenTelemetry distributed tracing
+from .tracing import setup_tracing
+setup_tracing(app, "mock-gateway")
